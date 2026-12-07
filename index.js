@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.1
+// TopBar Sync for SillyTavern 1.19 — v3.5.2
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.1';
+const VERSION = '3.5.2';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1970,7 +1970,7 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
    ================================================================ */
 const WELCOME_CSS = `
 /* ============================================================
-   最近聊天：白色面板 + 细线列表
+   最近聊天：微信风 · 简约白色
    标题 / 图标仍由用户自定义 CSS 控制，这里只做布局与配色
    ============================================================ */
 
@@ -1981,20 +1981,18 @@ const WELCOME_CSS = `
     margin: 10px auto 18px !important;
     padding: 12px 8px 4px !important;
     border-radius: 18px !important;
-    background: rgba(255, 255, 255, 0.40) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(1.8) !important;
-    backdrop-filter: blur(22px) saturate(1.8) !important;
-    border: 1px solid rgba(255, 255, 255, 0.55) !important;
-    box-shadow: 0 12px 34px rgba(20, 40, 70, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+    background: #FFFFFF !important;
+    border: none !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16) !important;
     box-sizing: border-box !important;
     height: auto !important;
     min-height: 0 !important;
     max-height: none !important;
     flex: 0 0 auto !important;
     overflow: hidden !important;
-    --welcome-text: #1B2430;
-    --welcome-sub: #5D6B7A;
-    --welcome-line: rgba(90, 110, 130, 0.18);
+    --welcome-text: #111111;
+    --welcome-sub: #8A8A8A;
+    --welcome-line: #F2F2F2;
 }
 
 /* 高度：防止被父级 flex 拉伸 */
@@ -2054,7 +2052,7 @@ const WELCOME_CSS = `
     font-size: 12px !important;
     font-weight: 400 !important;
     letter-spacing: 0.08em !important;
-    color: #6B7A8C !important;
+    color: #B2B2B2 !important;
 }
 
 .welcomePanel .welcomeShortcuts {
@@ -2071,10 +2069,10 @@ const WELCOME_CSS = `
     align-items: center !important;
     justify-content: center !important;
     border-radius: 9px !important;
-    background: rgba(255, 255, 255, 0.45) !important;
-    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    background: #F6F6F6 !important;
+    border: none !important;
     box-shadow: none !important;
-    color: #5D6B7A !important;
+    color: #8A8A8A !important;
 }
 
 .welcomePanel .welcomeShortcuts .menu_button span {
@@ -2123,7 +2121,7 @@ const WELCOME_CSS = `
 }
 
 .welcomePanel .recentChat:active {
-    background: rgba(255, 255, 255, 0.22) !important;
+    background: #FAFAFA !important;
 }
 
 /* 头像：微信式圆角方形 */
@@ -2134,8 +2132,8 @@ const WELCOME_CSS = `
     margin: 0 !important;
     border-radius: 10px !important;
     overflow: hidden !important;
-    background: rgba(255, 255, 255, 0.35) !important;
-    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    background: #F2F2F2 !important;
+    border: none !important;
     box-shadow: none !important;
 }
 
@@ -2177,13 +2175,13 @@ const WELCOME_CSS = `
 }
 
 .welcomePanel .recentChat .chatName span {
-    color: #8C9AAB !important;
+    color: #B2B2B2 !important;
 }
 
 .welcomePanel .recentChat .chatDate {
     flex: 0 0 auto !important;
     font-size: 11px !important;
-    color: #8C9AAB !important;
+    color: #B2B2B2 !important;
 }
 
 /* 预览：单行 */
@@ -2228,12 +2226,12 @@ const WELCOME_CSS = `
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    color: #7C8A99 !important;
+    color: #999999 !important;
     font-size: 11px !important;
 }
 
 .welcomePanel .recentChat .chatActions .menu_button:active {
-    color: #E06C93 !important;
+    color: #C97A98 !important;
     transform: scale(0.9) !important;
 }
 
@@ -2246,7 +2244,7 @@ const WELCOME_CSS = `
     width: 16px !important;
     height: 16px !important;
     border-radius: 50% !important;
-    background: #FF8FB2 !important;
+    background: #FF9FBE !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
