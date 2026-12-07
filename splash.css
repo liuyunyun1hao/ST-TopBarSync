@@ -1,0 +1,95 @@
+/* ============================================================
+   开场：整屏壁纸 → 慢慢变模糊（毛玻璃雾感）→ 手写体打 «SillyTavern»
+   这个文件由扩展提供，public/css/user.css 只需要 @import 它
+   换壁纸：替换同目录的 splash.jpg；换字体：替换 great-vibes.woff2
+   ============================================================ */
+@font-face {
+  font-family: "TB Script";
+  src: url("great-vibes.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  --splash-image: url("splash.jpg");
+  --splash-bg: #0C0C0E;
+  --splash-blur: 26px;
+  --splash-duration: 1.9s;
+}
+
+#loader.splash-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--splash-bg) !important;
+  overflow: hidden !important;
+  z-index: 99999 !important;
+  display: block !important;
+}
+
+#loader.splash-screen .splash-logo,
+#loader.splash-screen .splash-message,
+#loader.splash-screen h2,
+#loader.splash-screen #load-spinner {
+  display: none !important;
+}
+
+#loader.splash-screen::before {
+  content: "";
+  position: absolute;
+  inset: -60px;
+  /* 第一层渐变、第二层是扩展设置里上传的开场壁纸、第三层是内置兜底 */
+  background-image:
+    linear-gradient(180deg, rgba(10, 10, 12, 0.10), rgba(10, 10, 12, 0.38)),
+    url("/backgrounds/tb-splash.jpg"),
+    var(--splash-image);
+  background-position: center, center, center;
+  background-size: cover, cover, cover;
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  filter: blur(0) saturate(1.04);
+  transform: scale(1.02);
+  will-change: filter, transform;
+  animation: tb-splash-fog var(--splash-duration) ease-in-out forwards;
+}
+
+@keyframes tb-splash-fog {
+  0% { filter: blur(0) saturate(1.04); transform: scale(1.02); }
+  100% { filter: blur(var(--splash-blur)) saturate(1.12); transform: scale(1.08); }
+}
+
+#loader.splash-screen::after {
+  content: "SillyTavern";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-family: "TB Script", "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive;
+  font-size: clamp(44px, 15vw, 82px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: #FFFFFF;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.65), 0 0 2px rgba(0, 0, 0, 0.35);
+  clip-path: inset(-40px 100% -40px 0);
+  animation: tb-splash-type 1.05s steps(26, end) 1.15s forwards;
+  z-index: 2;
+}
+
+@keyframes tb-splash-type {
+  from { clip-path: inset(-40px 100% -40px 0); }
+  to { clip-path: inset(-40px 0 -40px 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #loader.splash-screen::before { animation: none; filter: blur(10px); }
+  #loader.splash-screen::after { animation: none; clip-path: inset(-40px 0 -40px 0); }
+}
