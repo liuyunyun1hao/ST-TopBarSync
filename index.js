@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.4
+// TopBar Sync for SillyTavern 1.19 — v3.5.5
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.4';
+const VERSION = '3.5.5';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1963,23 +1963,6 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 #tb-scroll-bottom .tb-unread.tb-show {
     display: block;
 }
-
-/* ================================================================
-   顶栏图标：用朋友圈 CSS 的 content 字形替换
-   ================================================================ */
-#top-settings-holder .drawer-icon::before {
-    font-family: "Font Awesome 6 Free" !important;
-    font-weight: 900 !important;
-    font-style: normal !important;
-}
-#leftNavDrawerIcon::before { content: "\f5ad" !important; }
-#WI-SP-button .drawer-icon::before { content: "\f02d" !important; }
-#user-settings-button .drawer-icon::before { content: "\f015" !important; }
-#backgrounds-drawer-toggle .drawer-icon::before,
-#logo_block .drawer-icon::before { content: "\f03e" !important; }
-#extensions-settings-button .drawer-icon::before { content: "\f552" !important; }
-#persona-management-button .drawer-icon::before { content: "\f5a4" !important; }
-#rightNavDrawerIcon::before { content: "\f2b9" !important; }
 `;
 
 /* ================================================================
@@ -2374,6 +2357,42 @@ function bindEvents() {
     }
 }
 
+/* ---------- 顶栏图标：最后注入，压过任何后加载的主题样式 ---------- */
+const ICON_CSS = `
+body #top-settings-holder .drawer-icon {
+    background-image: none !important;
+    color: #1A1A1A !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+body #top-settings-holder .drawer-icon::before {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+    font-style: normal !important;
+    color: #1A1A1A !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+body #top-settings-holder #leftNavDrawerIcon::before { content: "\\f5ad" !important; }
+body #top-settings-holder #WI-SP-button .drawer-icon::before { content: "\\f02d" !important; }
+body #top-settings-holder #user-settings-button .drawer-icon::before { content: "\\f015" !important; }
+body #top-settings-holder #backgrounds-drawer-toggle .drawer-icon::before,
+body #top-settings-holder #logo_block .drawer-icon::before { content: "\\f03e" !important; }
+body #top-settings-holder #extensions-settings-button .drawer-icon::before { content: "\\f552" !important; }
+body #top-settings-holder #persona-management-button .drawer-icon::before { content: "\\f5a4" !important; }
+body #top-settings-holder #rightNavDrawerIcon::before { content: "\\f2b9" !important; }
+`;
+
+function ensureIconStyle() {
+    let el = document.getElementById('tb-icon-style');
+    if (!el) {
+        el = document.createElement('style');
+        el.id = 'tb-icon-style';
+        onCleanup(() => el.remove());
+    }
+    el.textContent = ICON_CSS;
+    // 每次都挪到 head 末尾，保证在其它主题样式之后
+    document.head.appendChild(el);
+}
+
 /* ---------- 顶栏两步交互 ---------- */
 let wasOpen = false;
 
@@ -2400,6 +2419,7 @@ function bindTopBarUi() {
         if (document.querySelector('.drawer-icon.openIcon')) return;
         // 静息点击顶栏任意位置 → 浮现图标行；再点一次 → 收起
         document.body.classList.toggle('tb-icons-on');
+        if (document.body.classList.contains('tb-icons-on')) ensureIconStyle();
     });
     const uiTimer = setInterval(syncTopBarUi, CONFIG.drawerPollMs);
     onCleanup(() => clearInterval(uiTimer));
@@ -2407,6 +2427,7 @@ function bindTopBarUi() {
 }
 
 function bootTopBarUi(retries = 0) {
+    ensureIconStyle();
     if (bindTopBarUi()) return;
     if (retries > 40) return;
     setTimeout(() => bootTopBarUi(retries + 1), 500);
