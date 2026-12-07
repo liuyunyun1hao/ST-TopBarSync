@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.6
+// TopBar Sync for SillyTavern 1.19 — v3.5.7
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.6';
+const VERSION = '3.5.7';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2260,6 +2260,23 @@ const WELCOME_CSS = `
     padding: 26px 0 !important;
     text-align: center !important;
     color: #B2B2B2 !important;
+}
+
+/* 隐藏的最近聊天不能占位（否则会留出一大块空白） */
+.welcomePanel .recentChat.hidden {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: hidden !important;
+}
+
+/* 隐藏「最近的聊天」右侧的 Docs / GitHub / Discord / 临时聊天 */
+.welcomePanel .welcomeShortcuts {
+    display: none !important;
 }
 `;
 
