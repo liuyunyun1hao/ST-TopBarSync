@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.2
+// TopBar Sync for SillyTavern 1.19 — v3.5.3
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.2';
+const VERSION = '3.5.3';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2022,6 +2022,7 @@ const WELCOME_CSS = `
 }
 
 .welcomePanel .welcomeHeaderLogo {
+    content: var(--tb-welcome-icon, url("/scripts/extensions/third-party/ST-TopBarSync/welcome-icon.jpg")) !important;
     width: 40px !important;
     height: 40px !important;
     border-radius: 10px !important;
@@ -2612,9 +2613,9 @@ function splashHeaders(json) {
     }
 }
 
-async function uploadSplashBlob(blob) {
+async function uploadBgBlob(blob, name) {
     const fd = new FormData();
-    fd.append('avatar', blob, SPLASH_BG_NAME);
+    fd.append('avatar', blob, name);
     const res = await fetch('/api/backgrounds/upload', {
         method: 'POST',
         headers: splashHeaders(false),
@@ -2622,6 +2623,119 @@ async function uploadSplashBlob(blob) {
         cache: 'no-cache',
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+}
+
+
+/* ---------- 欢迎页图标：默认扩展内置，可替换 ---------- */
+const WICON_BG_NAME = 'tb-welcome-icon.jpg';
+const WICON_DEFAULT_URL = '/scripts/extensions/third-party/ST-TopBarSync/welcome-icon.jpg';
+
+function welcomeIconRowHtml() {
+    return '<div class="tb-bg-row">' +
+        '<div class="tb-bg-title">欢迎页图标</div>' +
+        '<div class="tb-bg-preview" id="tb-wicon-preview"></div>' +
+        '<div class="tb-bg-url-row">' +
+        '<input type="text" class="text_pole tb-bg-url" id="tb-wicon-url" placeholder="粘贴图片链接后回车">' +
+        '<div class="menu_button tb-bg-btn" id="tb-wicon-apply">应用</div>' +
+        '</div>' +
+        '<div class="tb-bg-actions">' +
+        '<div class="menu_button tb-bg-btn" id="tb-wicon-pick">本地图片</div>' +
+        '<div class="menu_button tb-bg-btn" id="tb-wicon-reset">恢复默认</div>' +
+        '</div>' +
+        '<input type="file" accept="image/*" id="tb-wicon-file" style="display:none">' +
+        '</div>';
+}
+
+function setWelcomeIconVar(url) {
+    const root = document.documentElement;
+    if (url) root.style.setProperty('--tb-welcome-icon', 'url("' + url + '")');
+    else root.style.removeProperty('--tb-welcome-icon');
+}
+
+function refreshWelcomeIcon() {
+    const stamp = Date.now();
+    const probe = new Image();
+    probe.onload = () => setWelcomeIconVar('/backgrounds/' + WICON_BG_NAME + '?t=' + stamp);
+    probe.onerror = () => setWelcomeIconVar(null);
+    probe.src = '/backgrounds/' + WICON_BG_NAME + '?t=' + stamp;
+}
+
+function paintWelcomeIconPreview() {
+    const el = document.getElementById('tb-wicon-preview');
+    if (!el) return;
+    const stamp = Date.now();
+    const probe = new Image();
+    probe.onload = () => {
+        el.style.backgroundImage = 'url("/backgrounds/' + WICON_BG_NAME + '?t=' + stamp + '")';
+        el.classList.add('tb-bg-custom');
+    };
+    probe.onerror = () => {
+        el.style.backgroundImage = 'url("' + WICON_DEFAULT_URL + '")';
+        el.classList.remove('tb-bg-custom');
+    };
+    probe.src = '/backgrounds/' + WICON_BG_NAME + '?t=' + stamp;
+}
+
+function bindWelcomeIconRow() {
+    const pick = document.getElementById('tb-wicon-pick');
+    const file = document.getElementById('tb-wicon-file');
+    const apply = document.getElementById('tb-wicon-apply');
+    const reset = document.getElementById('tb-wicon-reset');
+    const url = document.getElementById('tb-wicon-url');
+    if (!pick || !file || !apply || !reset || !url || pick.dataset.bound) return;
+    pick.dataset.bound = '1';
+
+    pick.addEventListener('click', () => {
+        file.value = '';
+        file.click();
+    });
+    file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        try {
+            const dataUrl = await fileToCompressedDataUrl(f);
+            const blob = await (await fetch(dataUrl)).blob();
+            await uploadBgBlob(blob, WICON_BG_NAME);
+            refreshWelcomeIcon();
+            paintWelcomeIconPreview();
+            if (window.toastr) toastr.success('欢迎页图标已更新');
+        } catch (err) {
+            console.warn('[TopBar Sync] welcome icon upload failed', err);
+            if (window.toastr) toastr.error('图标上传失败');
+        }
+    });
+    apply.addEventListener('click', async () => {
+        const value = url.value.trim();
+        if (!value) return;
+        try {
+            const res = await fetch(value, { cache: 'no-cache' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const blob = await res.blob();
+            if (!blob.type || !blob.type.startsWith('image/')) throw new Error('not an image');
+            await uploadBgBlob(blob, WICON_BG_NAME);
+            refreshWelcomeIcon();
+            paintWelcomeIconPreview();
+            if (window.toastr) toastr.success('欢迎页图标已更新');
+        } catch (err) {
+            console.warn('[TopBar Sync] welcome icon url failed', err);
+            if (window.toastr) toastr.error('链接读取失败（防盗链或跨域），先存到手机再用「本地图片」');
+        }
+    });
+    reset.addEventListener('click', async () => {
+        try {
+            await fetch('/api/backgrounds/delete', {
+                method: 'POST',
+                headers: splashHeaders(true),
+                body: JSON.stringify({ bg: WICON_BG_NAME }),
+            });
+        } catch (err) {
+            console.warn('[TopBar Sync] welcome icon reset failed', err);
+        }
+        refreshWelcomeIcon();
+        paintWelcomeIconPreview();
+        if (window.toastr) toastr.info('已恢复默认图标');
+    });
+    paintWelcomeIconPreview();
 }
 
 function bindSplashRow() {
@@ -2643,7 +2757,7 @@ function bindSplashRow() {
         try {
             const dataUrl = await fileToCompressedDataUrl(f);
             const blob = await (await fetch(dataUrl)).blob();
-            await uploadSplashBlob(blob);
+            await uploadBgBlob(blob, SPLASH_BG_NAME);
             paintSplashPreview();
             if (window.toastr) toastr.success('开场壁纸已更新，刷新生效');
         } catch (err) {
@@ -2659,7 +2773,7 @@ function bindSplashRow() {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const blob = await res.blob();
             if (!blob.type || !blob.type.startsWith('image/')) throw new Error('not an image');
-            await uploadSplashBlob(blob);
+            await uploadBgBlob(blob, SPLASH_BG_NAME);
             paintSplashPreview();
             if (window.toastr) toastr.success('开场壁纸已更新，刷新生效');
         } catch (err) {
@@ -2697,6 +2811,7 @@ function ensureBgPanel() {
         '</div>' +
         '<div class="inline-drawer-content">' +
         splashRowHtml() +
+        welcomeIconRowHtml() +
         bgRowHtml('char', '角色消息背景') +
         bgRowHtml('user', '用户消息背景') +
         '<small class="tb-bg-hint">v' + VERSION + ' · 头像后面那张图。可粘贴图片链接，或从手机选本地图片（自动压缩）；「恢复默认」用回内置图。</small>' +
@@ -2704,6 +2819,8 @@ function ensureBgPanel() {
     host.appendChild(wrap);
 
     bindSplashRow();
+    bindWelcomeIconRow();
+    refreshWelcomeIcon();
     for (const kind of ['char', 'user']) {
         bindBgRow(kind);
         const v = readBg(kind);
