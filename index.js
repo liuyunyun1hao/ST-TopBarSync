@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.5
+// TopBar Sync for SillyTavern 1.19 — v3.5.6
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.5';
+const VERSION = '3.5.6';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1521,6 +1521,8 @@ body.charListGrid #rm_print_characters_block {
     gap: 16px 10px !important;
     padding: 12px 8px 40px !important;
     align-content: flex-start !important;
+    grid-auto-rows: max-content !important;
+    align-items: start !important;
     overflow-y: auto !important;
     scrollbar-width: none !important;
 }
@@ -2357,6 +2359,37 @@ function bindEvents() {
     }
 }
 
+/* ---------- 最近聊天面板：强制按内容高度，别被父级拉伸 ---------- */
+function fixWelcomePanel() {
+    document.querySelectorAll('.welcomePanel').forEach((panel) => {
+        panel.style.setProperty('flex', '0 0 auto', 'important');
+        panel.style.setProperty('height', 'auto', 'important');
+        panel.style.setProperty('min-height', '0', 'important');
+        panel.style.setProperty('max-height', 'none', 'important');
+        panel.style.setProperty('width', 'calc(100% - 16px)', 'important');
+        panel.style.setProperty('margin-left', 'auto', 'important');
+        panel.style.setProperty('margin-right', 'auto', 'important');
+        panel.querySelectorAll('.welcomeHeader, .welcomeRecent, .recentChatList').forEach((el) => {
+            el.style.setProperty('flex', '0 0 auto', 'important');
+            el.style.setProperty('height', 'auto', 'important');
+            el.style.setProperty('min-height', '0', 'important');
+            el.style.setProperty('max-height', 'none', 'important');
+        });
+    });
+}
+
+function bootWelcomePanelFix(retries = 0) {
+    const chat = document.getElementById('chat');
+    if (!chat) {
+        if (retries < 40) setTimeout(() => bootWelcomePanelFix(retries + 1), 250);
+        return;
+    }
+    fixWelcomePanel();
+    const mo = new MutationObserver(() => fixWelcomePanel());
+    mo.observe(chat, { childList: true, subtree: true });
+    onCleanup(() => mo.disconnect());
+}
+
 /* ---------- 顶栏图标：最后注入，压过任何后加载的主题样式 ---------- */
 const ICON_CSS = `
 body #top-settings-holder .drawer-icon {
@@ -2428,6 +2461,7 @@ function bindTopBarUi() {
 
 function bootTopBarUi(retries = 0) {
     ensureIconStyle();
+    bootWelcomePanelFix();
     if (bindTopBarUi()) return;
     if (retries > 40) return;
     setTimeout(() => bootTopBarUi(retries + 1), 500);
