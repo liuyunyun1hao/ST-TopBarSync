@@ -1,16 +1,47 @@
-# ST-TopBarSync
+# TopBar Sync
 
-SillyTavern 1.19 前端扩展：让自定义顶栏跟随当前角色卡，并驱动顶栏两步交互。
-
-## 功能
-
-1. **头像/名字跟随角色卡**：切换角色或聊天时，把当前角色名和头像写入顶栏 CSS 变量（`--tb-name` / `--tb-avatar-src`）。
-2. **两步顶栏交互**：静息显示装饰顶栏（图一）；点顶栏任意位置 → 只浮出抽屉图标行（`body.tb-icons-on`）；点哪个图标开哪个面板；关闭面板 → 自动收起回到图一。
-3. **自愈**：内置 TopBar v2 CSS 并注入；若发现 `power_user.custom_css` 被旧版覆盖，自动修复并保存。
+SillyTavern 1.19 的手机端界面扩展：两步顶栏、底部浮动输入栏、自定义消息背景、
+角色卡 / 用户设定卡网格、开场动画。
 
 ## 安装
 
-把本目录放到 `data/default-user/extensions/ST-TopBarSync/`，或通过酒馆「扩展 → 安装扩展」：
-`https://github.com/liuyunyun1hao/ST-TopBarSync.git`
+1. 酒馆 → 扩展（Extensions）→ 安装扩展（Install extension）
+2. 填仓库地址：
 
-要求 SillyTavern >= 1.19.0。
+```
+https://github.com/<你的用户名>/ST-TopBarSync
+```
+
+3. 刷新页面，扩展列表里会出现 **TopBar Sync**
+
+> 私有仓库需要在酒馆所在机器配置 git 凭据，建议公开仓库。
+
+## 开场动画
+
+开场在第一帧就要画出来，必须在扩展加载之前生效，所以需要手动加一行：
+
+编辑 `SillyTavern/public/css/user.css`，内容换成：
+
+```css
+@import url("/scripts/extensions/third-party/ST-TopBarSync/splash.css");
+```
+
+不加也可以：其他功能正常，开场保留酒馆默认样式。
+
+## 设置
+
+扩展设置 → **TopBar Sync 设置 · 壁纸**：
+
+- 开场壁纸：链接 / 本地图片 / 恢复默认（上传到 `/backgrounds/tb-splash.jpg`）
+- 角色消息背景、用户消息背景：链接 / 本地图片 / 恢复默认
+
+## 其它
+
+- 角色卡名字超过 6 个字会截断加 …
+- 用户设定点卡片进入详情，「返回列表」退出
+- 顶栏头像随角色切换，替换头像后自动刷新
+
+## 许可
+
+代码 MIT。字体 Great Vibes 为 SIL Open Font License。
+`splash.jpg`、`welcome-icon.jpg` 只是纯色占位图，请用自己的图替换。
