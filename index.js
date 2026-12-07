@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.4.3
+// TopBar Sync for SillyTavern 1.19 — v3.5.0
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.4.3';
+const VERSION = '3.5.0';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1965,7 +1965,294 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 }
 `;
 
-const TB_CSS = FONTS_CSS + '\n' + CHROME_CSS + '\n' + CONTENT_CSS;
+/* ================================================================
+   D. 欢迎页 / 最近聊天（白色面板 + 细线列表）
+   ================================================================ */
+const WELCOME_CSS = `
+/* ============================================================
+   最近聊天：白色面板 + 细线列表
+   标题 / 图标仍由用户自定义 CSS 控制，这里只做布局与配色
+   ============================================================ */
+
+/* 白色面板：宽度留边、高度跟着内容走 */
+.welcomePanel {
+    width: calc(100% - 16px) !important;
+    max-width: calc(100% - 16px) !important;
+    margin: 10px auto 18px !important;
+    padding: 12px 8px 4px !important;
+    border-radius: 18px !important;
+    background: #FFFFFF !important;
+    border: none !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16) !important;
+    box-sizing: border-box !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+    overflow: hidden !important;
+    --welcome-text: #111111;
+    --welcome-sub: #8A8A8A;
+    --welcome-line: #F2F2F2;
+}
+
+/* 内部也不许撑高 */
+.welcomePanel .welcomeHeader,
+.welcomePanel .welcomeRecent,
+.welcomePanel .recentChatList {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    flex: 0 0 auto !important;
+}
+
+/* 顶部：图标 / 标题 / 齿轮 / 关闭 */
+.welcomePanel .welcomeHeaderTitle {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 2px 6px 8px !important;
+}
+
+.welcomePanel .welcomeHeaderLogo {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+    box-shadow: none !important;
+}
+
+.welcomePanel .welcomeHeaderTitle .mes_button {
+    width: 30px !important;
+    height: 30px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #BFBFBF !important;
+    opacity: 1 !important;
+}
+
+/* 第二行：最近的聊天 + 快捷入口 */
+.welcomePanel .welcomeHeader {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    padding: 0 6px 6px !important;
+}
+
+.welcomePanel .recentChatsTitle {
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    letter-spacing: 0.08em !important;
+    color: #B2B2B2 !important;
+}
+
+.welcomePanel .welcomeShortcuts {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+.welcomePanel .welcomeShortcuts .menu_button {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 9px !important;
+    background: #F6F6F6 !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #8A8A8A !important;
+}
+
+.welcomePanel .welcomeShortcuts .menu_button span {
+    display: none !important;
+}
+
+.welcomePanel .welcomeShortcuts .openTemporaryChat {
+    width: auto !important;
+    padding: 0 10px !important;
+    gap: 6px !important;
+}
+
+.welcomePanel .welcomeShortcuts .openTemporaryChat span {
+    display: inline !important;
+    font-size: 12px !important;
+    color: #777777 !important;
+}
+
+.welcomePanel .welcomeShortcutsSeparator {
+    display: none !important;
+}
+
+/* 列表：无卡片，细线分隔 */
+.welcomePanel .recentChatList {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+}
+
+.welcomePanel .recentChat {
+    position: relative !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    padding: 12px 6px !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    border-bottom: 1px solid var(--welcome-line) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.welcomePanel .recentChat:last-child {
+    border-bottom: none !important;
+}
+
+.welcomePanel .recentChat:active {
+    background: #FAFAFA !important;
+}
+
+/* 头像：微信式圆角方形 */
+.welcomePanel .recentChat .avatar {
+    width: 50px !important;
+    height: 50px !important;
+    flex: 0 0 50px !important;
+    margin: 0 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #F2F2F2 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.welcomePanel .recentChat .avatar img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+}
+
+.welcomePanel .recentChat .recentChatInfo {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 0 0 2px 0 !important;
+}
+
+/* 名字 + 日期 */
+.welcomePanel .recentChat .chatNameContainer {
+    display: flex !important;
+    align-items: baseline !important;
+    gap: 8px !important;
+}
+
+.welcomePanel .recentChat .chatName {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+    color: var(--welcome-text) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.welcomePanel .recentChat .chatName strong {
+    color: var(--welcome-text) !important;
+    font-weight: 500 !important;
+}
+
+.welcomePanel .recentChat .chatName span {
+    color: #B2B2B2 !important;
+}
+
+.welcomePanel .recentChat .chatDate {
+    flex: 0 0 auto !important;
+    font-size: 11px !important;
+    color: #B2B2B2 !important;
+}
+
+/* 预览：单行 */
+.welcomePanel .recentChat .chatMessageContainer {
+    margin-top: 3px !important;
+}
+
+.welcomePanel .recentChat .chatMessage {
+    display: block !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    color: var(--welcome-sub) !important;
+    padding-right: 66px !important;
+}
+
+/* 条数 / 大小隐藏，更干净 */
+.welcomePanel .recentChat .chatStats {
+    display: none !important;
+}
+
+/* 操作按钮：右下角小灰图标 */
+.welcomePanel .recentChat .chatActions {
+    position: absolute !important;
+    right: 2px !important;
+    bottom: 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    opacity: 0.45 !important;
+}
+
+.welcomePanel .recentChat .chatActions .menu_button {
+    width: 22px !important;
+    height: 22px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #999999 !important;
+    font-size: 11px !important;
+}
+
+.welcomePanel .recentChat .chatActions .menu_button:active {
+    color: #C97A98 !important;
+    transform: scale(0.9) !important;
+}
+
+/* 置顶图钉 */
+.welcomePanel .recentChat .recentChatPinned {
+    position: absolute !important;
+    top: 15px !important;
+    left: 2px !important;
+    z-index: 3 !important;
+    width: 16px !important;
+    height: 16px !important;
+    border-radius: 50% !important;
+    background: #FF9FBE !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: #FFFFFF !important;
+    font-size: 8px !important;
+}
+
+/* 空状态 */
+.welcomePanel .noRecentChat {
+    padding: 26px 0 !important;
+    text-align: center !important;
+    color: #B2B2B2 !important;
+}
+`;
+
+const TB_CSS = FONTS_CSS + '\n' + CHROME_CSS + '\n' + CONTENT_CSS + '\n' + WELCOME_CSS;
 const STYLE_ID = 'tb-ext-style';
 
 function injectStyle() {
