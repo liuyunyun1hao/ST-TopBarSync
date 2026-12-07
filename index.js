@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.3
+// TopBar Sync for SillyTavern 1.19 — v3.5.4
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.3';
+const VERSION = '3.5.4';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1963,6 +1963,23 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 #tb-scroll-bottom .tb-unread.tb-show {
     display: block;
 }
+
+/* ================================================================
+   顶栏图标：用朋友圈 CSS 的 content 字形替换
+   ================================================================ */
+#top-settings-holder .drawer-icon::before {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+    font-style: normal !important;
+}
+#leftNavDrawerIcon::before { content: "\f5ad" !important; }
+#WI-SP-button .drawer-icon::before { content: "\f02d" !important; }
+#user-settings-button .drawer-icon::before { content: "\f015" !important; }
+#backgrounds-drawer-toggle .drawer-icon::before,
+#logo_block .drawer-icon::before { content: "\f03e" !important; }
+#extensions-settings-button .drawer-icon::before { content: "\f552" !important; }
+#persona-management-button .drawer-icon::before { content: "\f5a4" !important; }
+#rightNavDrawerIcon::before { content: "\f2b9" !important; }
 `;
 
 /* ================================================================
