@@ -9,7 +9,7 @@ SillyTavern 1.19 的手机端界面扩展：两步顶栏、底部浮动输入栏
 2. 填仓库地址：
 
 ```
-https://github.com/<你的用户名>/ST-TopBarSync
+https://github.com/liuyunyun1hao/ST-TopBarSync
 ```
 
 3. 刷新页面，扩展列表里会出现 **TopBar Sync**
