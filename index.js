@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.8
+// TopBar Sync for SillyTavern 1.19 — v3.5.9
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.8';
+const VERSION = '3.5.9';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1982,10 +1982,10 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 
 #tb-charm {
     position: absolute;
-    top: -2px;
-    right: 10px;
-    width: var(--tb-charm-w, 82px);
-    height: var(--tb-charm-h, 120px);
+    top: 10px;
+    right: 6px;
+    width: var(--tb-charm-w, 108px);
+    height: var(--tb-charm-h, 162px);
     background-image: var(--tb-charm-image, none);
     background-size: contain;
     background-repeat: no-repeat;
