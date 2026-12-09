@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.7
+// TopBar Sync for SillyTavern 1.19 — v3.5.8
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.7';
+const VERSION = '3.5.8';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -1965,6 +1965,45 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 #tb-scroll-bottom .tb-unread.tb-show {
     display: block;
 }
+
+/* ================================================================
+   最近聊天：隐藏每行的置顶 / 改名 / 删除按钮
+   ================================================================ */
+.welcomePanel .recentChat .chatActions {
+    display: none !important;
+}
+
+/* ================================================================
+   顶栏右侧挂件：可替换图片 + 摆动动画
+   ================================================================ */
+#top-bar {
+    overflow: visible !important;
+}
+
+#tb-charm {
+    position: absolute;
+    top: -2px;
+    right: 10px;
+    width: var(--tb-charm-w, 82px);
+    height: var(--tb-charm-h, 120px);
+    background-image: var(--tb-charm-image, none);
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: top center;
+    transform-origin: top center;
+    pointer-events: none;
+    z-index: 3002;
+    animation: tb-charm-swing 6s ease-in-out infinite;
+}
+
+#tb-charm:not([style*="--tb-charm-image"]) {
+    display: none;
+}
+
+@keyframes tb-charm-swing {
+    0%, 100% { transform: rotate(-9deg); }
+    50% { transform: rotate(9deg); }
+}
 `;
 
 /* ================================================================
@@ -2478,6 +2517,7 @@ function bindTopBarUi() {
 
 function bootTopBarUi(retries = 0) {
     ensureIconStyle();
+    ensureCharmEl();
     bootWelcomePanelFix();
     if (bindTopBarUi()) return;
     if (retries > 40) return;
@@ -2715,6 +2755,127 @@ async function uploadBgBlob(blob, name) {
 }
 
 
+/* ---------- 顶栏挂件：可替换 + 摆动 ---------- */
+const CHARM_BG_NAME = 'tb-topbar-charm.png';
+
+function ensureCharmEl() {
+    const bar = document.getElementById('top-bar');
+    if (!bar) return null;
+    let el = document.getElementById('tb-charm');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'tb-charm';
+        bar.appendChild(el);
+        onCleanup(() => el.remove());
+    }
+    return el;
+}
+
+function setCharmVar(url) {
+    const root = document.documentElement;
+    const el = ensureCharmEl();
+    if (url) {
+        root.style.setProperty('--tb-charm-image', 'url("' + url + '")');
+        if (el) el.style.setProperty('--tb-charm-image', 'url("' + url + '")');
+    } else {
+        root.style.removeProperty('--tb-charm-image');
+        if (el) el.style.removeProperty('--tb-charm-image');
+    }
+}
+
+function refreshCharm() {
+    const stamp = Date.now();
+    const probe = new Image();
+    probe.onload = () => setCharmVar('/backgrounds/' + CHARM_BG_NAME + '?t=' + stamp);
+    probe.onerror = () => setCharmVar(null);
+    probe.src = '/backgrounds/' + CHARM_BG_NAME + '?t=' + stamp;
+}
+
+function paintCharmPreview() {
+    const el = document.getElementById('tb-charm-preview');
+    if (!el) return;
+    const stamp = Date.now();
+    const probe = new Image();
+    probe.onload = () => { el.style.backgroundImage = 'url("/backgrounds/' + CHARM_BG_NAME + '?t=' + stamp + '")'; el.classList.add('tb-bg-custom'); };
+    probe.onerror = () => { el.style.backgroundImage = 'none'; el.classList.remove('tb-bg-custom'); };
+    probe.src = '/backgrounds/' + CHARM_BG_NAME + '?t=' + stamp;
+}
+
+function charmRowHtml() {
+    return '<div class="tb-bg-row">' +
+        '<div class="tb-bg-title">顶栏挂件</div>' +
+        '<div class="tb-bg-preview" id="tb-charm-preview"></div>' +
+        '<div class="tb-bg-url-row">' +
+        '<input type="text" class="text_pole tb-bg-url" id="tb-charm-url" placeholder="粘贴图片链接后回车（建议透明 PNG）">' +
+        '<div class="menu_button tb-bg-btn" id="tb-charm-apply">应用</div>' +
+        '</div>' +
+        '<div class="tb-bg-actions">' +
+        '<div class="menu_button tb-bg-btn" id="tb-charm-pick">本地图片</div>' +
+        '<div class="menu_button tb-bg-btn" id="tb-charm-reset">恢复默认</div>' +
+        '</div>' +
+        '<input type="file" accept="image/*" id="tb-charm-file" style="display:none">' +
+        '</div>';
+}
+
+function bindCharmRow() {
+    const pick = document.getElementById('tb-charm-pick');
+    const file = document.getElementById('tb-charm-file');
+    const apply = document.getElementById('tb-charm-apply');
+    const reset = document.getElementById('tb-charm-reset');
+    const url = document.getElementById('tb-charm-url');
+    if (!pick || !file || !apply || !reset || !url || pick.dataset.bound) return;
+    pick.dataset.bound = '1';
+
+    pick.addEventListener('click', () => { file.value = ''; file.click(); });
+    file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        try {
+            const dataUrl = await fileToCompressedDataUrl(f);
+            const blob = await (await fetch(dataUrl)).blob();
+            await uploadBgBlob(blob, CHARM_BG_NAME);
+            refreshCharm();
+            paintCharmPreview();
+            if (window.toastr) toastr.success('顶栏挂件已更新');
+        } catch (err) {
+            console.warn('[TopBar Sync] charm upload failed', err);
+            if (window.toastr) toastr.error('挂件上传失败');
+        }
+    });
+    apply.addEventListener('click', async () => {
+        const value = url.value.trim();
+        if (!value) return;
+        try {
+            const res = await fetch(value, { cache: 'no-cache' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const blob = await res.blob();
+            if (!blob.type || !blob.type.startsWith('image/')) throw new Error('not an image');
+            await uploadBgBlob(blob, CHARM_BG_NAME);
+            refreshCharm();
+            paintCharmPreview();
+            if (window.toastr) toastr.success('顶栏挂件已更新');
+        } catch (err) {
+            console.warn('[TopBar Sync] charm url failed', err);
+            if (window.toastr) toastr.error('链接读取失败（防盗链或跨域），先存到手机再用「本地图片」');
+        }
+    });
+    reset.addEventListener('click', async () => {
+        try {
+            await fetch('/api/backgrounds/delete', {
+                method: 'POST',
+                headers: splashHeaders(true),
+                body: JSON.stringify({ bg: CHARM_BG_NAME }),
+            });
+        } catch (err) {
+            console.warn('[TopBar Sync] charm reset failed', err);
+        }
+        refreshCharm();
+        paintCharmPreview();
+        if (window.toastr) toastr.info('已移除顶栏挂件');
+    });
+    paintCharmPreview();
+}
+
 /* ---------- 欢迎页图标：默认扩展内置，可替换 ---------- */
 const WICON_BG_NAME = 'tb-welcome-icon.jpg';
 const WICON_DEFAULT_URL = '/scripts/extensions/third-party/ST-TopBarSync/welcome-icon.jpg';
@@ -2901,6 +3062,7 @@ function ensureBgPanel() {
         '<div class="inline-drawer-content">' +
         splashRowHtml() +
         welcomeIconRowHtml() +
+        charmRowHtml() +
         bgRowHtml('char', '角色消息背景') +
         bgRowHtml('user', '用户消息背景') +
         '<small class="tb-bg-hint">v' + VERSION + ' · 头像后面那张图。可粘贴图片链接，或从手机选本地图片（自动压缩）；「恢复默认」用回内置图。</small>' +
@@ -2909,6 +3071,8 @@ function ensureBgPanel() {
 
     bindSplashRow();
     bindWelcomeIconRow();
+    bindCharmRow();
+    refreshCharm();
     refreshWelcomeIcon();
     for (const kind of ['char', 'user']) {
         bindBgRow(kind);
