@@ -5,6 +5,6 @@
     "minimum_client_version": "1.19.0",
     "js": "index.js",
     "author": "dsh",
-    "version": "3.5.8",
+    "version": "3.5.9",
     "auto_update": false
 }
