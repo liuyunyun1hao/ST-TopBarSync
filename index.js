@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.5.9
+// TopBar Sync for SillyTavern 1.19 — v3.6.0
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.5.9';
+const VERSION = '3.6.0';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2004,6 +2004,83 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
     0%, 100% { transform: rotate(-9deg); }
     50% { transform: rotate(9deg); }
 }
+
+/* ================================================================
+   其他开场白：横向滑动卡片（第一条消息 + 其他开场白）
+   ================================================================ */
+.alternate_greetings_list.tb-greet-carousel {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+    scroll-behavior: smooth;
+    padding: 2px 2px 8px !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.alternate_greetings_list.tb-greet-carousel::-webkit-scrollbar {
+    display: none;
+}
+
+.tb-greet-carousel .alternate_greeting {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    scroll-snap-align: center !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
+    min-height: 52vh;
+    padding: 10px 12px 12px !important;
+    border-radius: 16px !important;
+    background: rgba(255, 255, 255, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.75) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08) !important;
+}
+
+.tb-greet-carousel .alternate_greeting details {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+}
+
+.tb-greet-carousel .alternate_greeting textarea {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 260px !important;
+    resize: none !important;
+    margin-top: 6px !important;
+}
+
+.tb-greet-carousel .tb-first-greeting strong {
+    color: #C97A98;
+}
+
+.tb-greet-dots {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0 2px;
+}
+
+.tb-greet-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.18);
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.tb-greet-dot.active {
+    width: 18px;
+    border-radius: 3px;
+    background: #C97A98;
+}
 `;
 
 /* ================================================================
@@ -2518,6 +2595,7 @@ function bindTopBarUi() {
 function bootTopBarUi(retries = 0) {
     ensureIconStyle();
     ensureCharmEl();
+    bootGreetingCarousel();
     bootWelcomePanelFix();
     if (bindTopBarUi()) return;
     if (retries > 40) return;
@@ -2755,6 +2833,75 @@ async function uploadBgBlob(blob, name) {
 }
 
 
+/* ---------- 其他开场白：横向滑动卡片 ---------- */
+function upgradeGreetingPopup(list) {
+    if (!list || list.dataset.tbCarousel) return;
+    list.dataset.tbCarousel = '1';
+    list.classList.add('tb-greet-carousel');
+
+    if (!list.querySelector('.tb-first-greeting')) {
+        const src = document.getElementById('firstmessage_textarea');
+        const block = document.createElement('div');
+        block.className = 'alternate_greeting tb-first-greeting';
+        block.innerHTML =
+            '<details open>' +
+            '<summary><div class="title_restorable gap5px"><div class="flex-container alignItemsCenter"><strong>第一条消息</strong></div></div></summary>' +
+            '<textarea class="text_pole textarea_compact tb-first-text mdHotkeys" rows="12"></textarea>' +
+            '</details>';
+        const ta = block.querySelector('textarea');
+        ta.value = src ? src.value : '';
+        ta.addEventListener('input', () => {
+            if (!src) return;
+            src.value = ta.value;
+            src.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        list.prepend(block);
+    }
+
+    let dots = list.parentElement.querySelector('.tb-greet-dots');
+    if (!dots) {
+        dots = document.createElement('div');
+        dots.className = 'tb-greet-dots';
+        list.parentElement.insertBefore(dots, list.nextSibling);
+    }
+
+    const cards = () => [...list.querySelectorAll('.alternate_greeting')];
+    const paint = () => {
+        const all = cards();
+        const width = list.clientWidth || 1;
+        const active = Math.round(list.scrollLeft / width);
+        dots.innerHTML = '';
+        all.forEach((card, i) => {
+            const dot = document.createElement('span');
+            dot.className = 'tb-greet-dot' + (i === active ? ' active' : '');
+            dot.addEventListener('click', () => card.scrollIntoView({ inline: 'center', behavior: 'smooth' }));
+            dots.appendChild(dot);
+        });
+    };
+
+    if (!list.dataset.tbDotsBound) {
+        list.dataset.tbDotsBound = '1';
+        list.addEventListener('scroll', () => {
+            const width = list.clientWidth || 1;
+            const active = Math.round(list.scrollLeft / width);
+            [...dots.children].forEach((d, i) => d.classList.toggle('active', i === active));
+        });
+        const mo = new MutationObserver(paint);
+        mo.observe(list, { childList: true });
+        onCleanup(() => mo.disconnect());
+    }
+    paint();
+}
+
+function bootGreetingCarousel() {
+    const tryUpgrade = () => {
+        document.querySelectorAll('.alternate_greetings_list').forEach(upgradeGreetingPopup);
+    };
+    tryUpgrade();
+    const mo = new MutationObserver(tryUpgrade);
+    mo.observe(document.body, { childList: true, subtree: true });
+    onCleanup(() => mo.disconnect());
+}
 /* ---------- 顶栏挂件：可替换 + 摆动 ---------- */
 const CHARM_BG_NAME = 'tb-topbar-charm.png';
 
