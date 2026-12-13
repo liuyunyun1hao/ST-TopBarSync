@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.6.1
+// TopBar Sync for SillyTavern 1.19 — v3.6.2
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.6.1';
+const VERSION = '3.6.2';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2105,9 +2105,17 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 /* ================================================================
    轻量模式（小屏 / 低内存自动开启）：少用模糊和重阴影
    ================================================================ */
-body.tb-lite *,
-body.tb-lite *::before,
-body.tb-lite *::after {
+/* 只关掉列表/卡片的动效，别误伤开场动画 */
+body.tb-lite .mes,
+body.tb-lite .mes *,
+body.tb-lite .character_select,
+body.tb-lite .character_select *,
+body.tb-lite .welcomePanel,
+body.tb-lite .welcomePanel *,
+body.tb-lite .drawer-content,
+body.tb-lite .drawer-content *,
+body.tb-lite .alternate_greetings_list,
+body.tb-lite .alternate_greetings_list * {
     animation-duration: 0.01s !important;
     transition-duration: 0.01s !important;
 }
