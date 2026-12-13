@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.6.0
+// TopBar Sync for SillyTavern 1.19 — v3.6.1
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.6.0';
+const VERSION = '3.6.1';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -22,6 +22,26 @@ const CONFIG = {
     // 顶栏抽屉状态轮询
     drawerPollMs: 150,
 };
+
+/* ---------- 轻量模式：小屏 / 低内存设备自动开启 ---------- */
+const TB_LITE = (() => {
+    try {
+        const smallScreen = window.matchMedia('(max-width: 400px) and (max-height: 740px)').matches;
+        const lowMemory = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4;
+        const fewCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4;
+        return smallScreen || lowMemory || fewCores;
+    } catch {
+        return false;
+    }
+})();
+
+if (TB_LITE) {
+    try {
+        document.body.classList.add('tb-lite');
+        CONFIG.coverPrefetch = Math.min(CONFIG.coverPrefetch, 8);
+        CONFIG.personaPrefetch = Math.min(CONFIG.personaPrefetch, 10);
+    } catch { /* ignore */ }
+}
 
 /* 统一清理：禁用/重载时把注入的样式、定时器收干净 */
 const cleanups = [];
@@ -2081,6 +2101,56 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
     border-radius: 3px;
     background: #C97A98;
 }
+
+/* ================================================================
+   轻量模式（小屏 / 低内存自动开启）：少用模糊和重阴影
+   ================================================================ */
+body.tb-lite *,
+body.tb-lite *::before,
+body.tb-lite *::after {
+    animation-duration: 0.01s !important;
+    transition-duration: 0.01s !important;
+}
+
+body.tb-lite #tb-charm {
+    animation: none !important;
+}
+
+body.tb-lite .mes_text {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+body.tb-lite .drawer-content,
+body.tb-lite #top-bar,
+body.tb-lite .welcomePanel,
+body.tb-lite .popup,
+body.tb-lite .popper-modal {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+body.tb-lite .welcomePanel {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10) !important;
+}
+
+body.tb-lite .character_select .avatar,
+body.tb-lite .recentChat .avatar,
+body.tb-lite .avatar img {
+    box-shadow: none !important;
+}
+
+body.tb-lite #loader.splash-screen::before {
+    animation-duration: 1.1s !important;
+}
+
+body.tb-lite .mes,
+body.tb-lite .character_select,
+body.tb-lite .recentChat {
+    will-change: auto !important;
+}
 `;
 
 /* ================================================================
@@ -3341,7 +3411,7 @@ function prefetchCovers(attempt = 0) {
     list.slice(0, CONFIG.coverPrefetch).forEach((ch, i) => {
         const file = ch && ch.avatar;
         if (!file) return;
-        if (i < 9) preloadCover(file);
+        if (i < Math.min(9, CONFIG.coverPrefetch)) preloadCover(file);
         else setTimeout(() => preloadCover(file), 400 + i * 120);
     });
 }
