@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.6.2
+// TopBar Sync for SillyTavern 1.19 — v3.6.3
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.6.2';
+const VERSION = '3.6.3';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2036,17 +2036,26 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
     overflow-y: hidden !important;
     scroll-snap-type: x mandatory !important;
     scroll-behavior: smooth;
-    padding: 2px 2px 8px !important;
+    padding: 2px 2px 12px !important;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.28) transparent;
 }
 
+/* 多个开场白时显示左右滚动条 */
 .alternate_greetings_list.tb-greet-carousel::-webkit-scrollbar {
-    display: none;
+    display: block;
+    height: 4px;
+}
+
+.alternate_greetings_list.tb-greet-carousel::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 2px;
 }
 
 .tb-greet-carousel .alternate_greeting {
     flex: 0 0 100% !important;
+    overflow: hidden !important;
     max-width: 100% !important;
     scroll-snap-align: center !important;
     display: flex !important;
@@ -2068,6 +2077,11 @@ body.charListGrid #rm_print_characters_block :is(.character_select.is_fav, .grou
 }
 
 .tb-greet-carousel .alternate_greeting textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
     flex: 1 1 auto !important;
     height: auto !important;
     min-height: 260px !important;
@@ -2919,6 +2933,13 @@ function upgradeGreetingPopup(list) {
 
     if (!list.querySelector('.tb-first-greeting')) {
         const src = document.getElementById('firstmessage_textarea');
+        const btn = document.querySelector('.open_alternate_greetings');
+        const chid = btn && btn.dataset.chid !== undefined ? btn.dataset.chid : undefined;
+        const ctx = getContext();
+        let firstValue = src && typeof src.value === 'string' ? src.value : '';
+        if (!firstValue && chid !== undefined && ctx.characters && ctx.characters[chid]) {
+            firstValue = (ctx.characters[chid].data && ctx.characters[chid].data.first_mes) || '';
+        }
         const block = document.createElement('div');
         block.className = 'alternate_greeting tb-first-greeting';
         block.innerHTML =
@@ -2927,13 +2948,21 @@ function upgradeGreetingPopup(list) {
             '<textarea class="text_pole textarea_compact tb-first-text mdHotkeys" rows="12"></textarea>' +
             '</details>';
         const ta = block.querySelector('textarea');
-        ta.value = src ? src.value : '';
+        ta.value = firstValue;
         ta.addEventListener('input', () => {
-            if (!src) return;
-            src.value = ta.value;
-            src.dispatchEvent(new Event('input', { bubbles: true }));
+            if (src) {
+                src.value = ta.value;
+                src.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            if (chid !== undefined && ctx.characters && ctx.characters[chid] && ctx.characters[chid].data) {
+                ctx.characters[chid].data.first_mes = ta.value;
+            }
         });
         list.prepend(block);
+        // 有些流程里第一条消息是弹窗打开后才填进输入框的，补一次
+        setTimeout(() => {
+            if (!ta.value && src && src.value) ta.value = src.value;
+        }, 200);
     }
 
     let dots = list.parentElement.querySelector('.tb-greet-dots');
