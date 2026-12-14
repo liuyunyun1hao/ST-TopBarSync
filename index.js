@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.7.0
+// TopBar Sync for SillyTavern 1.19 — v3.7.1
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.7.0';
+const VERSION = '3.7.1';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -3021,12 +3021,14 @@ async function uploadBgBlob(blob, name) {
 function bootInlineGreetings() {
     const ensure = () => {
         const pop = document.getElementById('character_popup');
-        if (!pop || pop.offsetParent === null) return;
+        if (!pop) return;
+        const popVisible = getComputedStyle(pop).display !== 'none' && pop.getBoundingClientRect().width > 0;
+        if (!popVisible) return;
         const wrapper = document.getElementById('firstMessageWrapper');
         const ta = document.getElementById('firstmessage_textarea');
         const btn = document.querySelector('.open_alternate_greetings');
         if (!wrapper || !ta || !btn) return;
-        const chid = btn.dataset.chid;
+        const chid = greetingChid();
         if (chid === undefined || chid === null || chid === '') return;
         const ctx = getContext();
         const data = ctx.characters && ctx.characters[chid] && ctx.characters[chid].data;
@@ -3167,6 +3169,20 @@ function bootInlineGreetings() {
     onCleanup(() => clearInterval(timer));
 }
 
+/* 读取角色编辑当前 chid：ST 用 jQuery.data 存，不一定在 data-* 属性上 */
+function greetingChid() {
+    const btn = document.querySelector('.open_alternate_greetings');
+    if (!btn) return undefined;
+    if (btn.dataset && btn.dataset.chid !== undefined) return btn.dataset.chid;
+    try {
+        if (window.jQuery) {
+            const v = window.jQuery(btn).data('chid');
+            if (v !== undefined) return v;
+        }
+    } catch { /* ignore */ }
+    return undefined;
+}
+
 /* ---------- 其他开场白：横向滑动卡片 ---------- */
 function upgradeGreetingPopup(list) {
     if (!list || list.dataset.tbCarousel) return;
@@ -3175,8 +3191,7 @@ function upgradeGreetingPopup(list) {
 
     if (!list.querySelector('.tb-first-greeting')) {
         const src = document.getElementById('firstmessage_textarea');
-        const btn = document.querySelector('.open_alternate_greetings');
-        const chid = btn && btn.dataset.chid !== undefined ? btn.dataset.chid : undefined;
+        const chid = greetingChid();
         const ctx = getContext();
         let firstValue = src && typeof src.value === 'string' ? src.value : '';
         if (!firstValue && chid !== undefined && ctx.characters && ctx.characters[chid]) {
