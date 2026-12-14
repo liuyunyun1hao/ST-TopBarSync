@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.6.3
+// TopBar Sync for SillyTavern 1.19 — v3.7.0
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.6.3';
+const VERSION = '3.7.0';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2173,6 +2173,97 @@ body.tb-lite .character_select,
 body.tb-lite .recentChat {
     will-change: auto !important;
 }
+
+/* ================================================================
+   角色编辑页：开场白内联左右滑动
+   ================================================================ */
+#tb-inline-greet {
+    width: 100%;
+    margin: 6px 0 0 !important;
+}
+
+.tb-inline-track {
+    display: flex !important;
+    gap: 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+    scrollbar-width: none;
+    padding-bottom: 2px !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+.tb-inline-track::-webkit-scrollbar {
+    display: none;
+}
+
+.tb-inline-slide {
+    flex: 0 0 100% !important;
+    min-width: 100% !important;
+    scroll-snap-align: center !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
+}
+
+.tb-inline-slide textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    min-height: 240px !important;
+    flex: 1 1 auto !important;
+    resize: none !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+
+.tb-inline-head {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 2px 4px 6px !important;
+    font-size: 12px !important;
+    color: #C97A98 !important;
+}
+
+.tb-inline-del {
+    color: #C25B6E !important;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.tb-inline-bar {
+    height: 8px !important;
+    margin: 8px 2px 0 !important;
+    background: rgba(0, 0, 0, 0.08) !important;
+    border-radius: 4px !important;
+    position: relative !important;
+    touch-action: none;
+}
+
+.tb-inline-thumb {
+    position: absolute !important;
+    left: 0;
+    top: 1px;
+    height: 6px !important;
+    width: 40px;
+    border-radius: 3px !important;
+    background: rgba(201, 122, 152, 0.85) !important;
+    cursor: grab;
+    touch-action: none;
+}
+
+.tb-inline-add-slide {
+    justify-content: center !important;
+    align-items: center !important;
+    min-height: 240px;
+}
+
+.tb-inline-add {
+    width: auto !important;
+    padding: 10px 18px !important;
+    border-radius: 14px !important;
+}
 `;
 
 /* ================================================================
@@ -2688,6 +2779,7 @@ function bootTopBarUi(retries = 0) {
     ensureIconStyle();
     ensureCharmEl();
     bootGreetingCarousel();
+    bootInlineGreetings();
     bootWelcomePanelFix();
     if (bindTopBarUi()) return;
     if (retries > 40) return;
@@ -2924,6 +3016,156 @@ async function uploadBgBlob(blob, name) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
 }
 
+
+/* ---------- 角色编辑页：开场白内联左右滑动 ---------- */
+function bootInlineGreetings() {
+    const ensure = () => {
+        const pop = document.getElementById('character_popup');
+        if (!pop || pop.offsetParent === null) return;
+        const wrapper = document.getElementById('firstMessageWrapper');
+        const ta = document.getElementById('firstmessage_textarea');
+        const btn = document.querySelector('.open_alternate_greetings');
+        if (!wrapper || !ta || !btn) return;
+        const chid = btn.dataset.chid;
+        if (chid === undefined || chid === null || chid === '') return;
+        const ctx = getContext();
+        const data = ctx.characters && ctx.characters[chid] && ctx.characters[chid].data;
+        if (!data) return;
+        if (!Array.isArray(data.alternate_greetings)) data.alternate_greetings = [];
+        const arr = data.alternate_greetings;
+
+        let root = document.getElementById('tb-inline-greet');
+        if (!root) {
+            root = document.createElement('div');
+            root.id = 'tb-inline-greet';
+            root.innerHTML =
+                '<div class="tb-inline-track"></div>' +
+                '<div class="tb-inline-bar"><div class="tb-inline-thumb"></div></div>';
+            const title = document.getElementById('first_message_div');
+            if (title && title.parentElement === wrapper) {
+                wrapper.insertBefore(root, title.nextSibling);
+            } else {
+                wrapper.appendChild(root);
+            }
+
+            const track = root.querySelector('.tb-inline-track');
+            const bar = root.querySelector('.tb-inline-bar');
+            const thumb = root.querySelector('.tb-inline-thumb');
+
+            const sync = () => {
+                const max = track.scrollWidth - track.clientWidth;
+                const barW = bar.clientWidth;
+                const thW = max > 0 ? Math.max(36, Math.round(barW * (track.clientWidth / track.scrollWidth))) : barW;
+                thumb.style.width = thW + 'px';
+                const ratio = max > 0 ? track.scrollLeft / max : 0;
+                thumb.style.transform = 'translateX(' + Math.round(ratio * Math.max(0, barW - thW)) + 'px)';
+            };
+            root._tbSync = sync;
+
+            track.addEventListener('scroll', sync);
+
+            thumb.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                thumb.setPointerCapture(e.pointerId);
+                const startX = e.clientX;
+                const startScroll = track.scrollLeft;
+                const max = track.scrollWidth - track.clientWidth;
+                const barW = bar.clientWidth;
+                const thW = thumb.offsetWidth;
+                const move = (ev) => {
+                    if (max <= 0 || barW - thW <= 0) return;
+                    track.scrollLeft = startScroll + (max / (barW - thW)) * (ev.clientX - startX);
+                };
+                const up = () => {
+                    thumb.removeEventListener('pointermove', move);
+                    thumb.removeEventListener('pointerup', up);
+                    thumb.removeEventListener('pointercancel', up);
+                };
+                thumb.addEventListener('pointermove', move);
+                thumb.addEventListener('pointerup', up);
+                thumb.addEventListener('pointercancel', up);
+            });
+
+            bar.addEventListener('pointerdown', (e) => {
+                if (e.target === thumb) return;
+                const rect = bar.getBoundingClientRect();
+                const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                track.scrollLeft = (track.scrollWidth - track.clientWidth) * ratio;
+            });
+
+            const onResize = () => sync();
+            window.addEventListener('resize', onResize);
+            onCleanup(() => window.removeEventListener('resize', onResize));
+        }
+
+        const track = root.querySelector('.tb-inline-track');
+        let first = track.querySelector('.tb-inline-slide[data-kind="first"]');
+        if (!first) {
+            first = document.createElement('div');
+            first.className = 'tb-inline-slide';
+            first.dataset.kind = 'first';
+            track.insertBefore(first, track.firstChild);
+        }
+        if (ta.parentElement !== first) first.appendChild(ta);
+
+        const renderAlts = () => {
+            track.querySelectorAll('.tb-inline-slide[data-alt], .tb-inline-add-slide').forEach((el) => el.remove());
+            arr.forEach((value, i) => {
+                const slide = document.createElement('div');
+                slide.className = 'tb-inline-slide';
+                slide.dataset.alt = String(i);
+                const head = document.createElement('div');
+                head.className = 'tb-inline-head';
+                const label = document.createElement('span');
+                label.textContent = '开场白 #' + (i + 1);
+                const del = document.createElement('span');
+                del.className = 'tb-inline-del';
+                del.textContent = '删除';
+                del.addEventListener('click', () => {
+                    arr.splice(i, 1);
+                    renderAlts();
+                });
+                head.appendChild(label);
+                head.appendChild(del);
+                const area = document.createElement('textarea');
+                area.className = 'text_pole textarea_compact alternate_greeting_text tb-inline-alt';
+                area.setAttribute('name', 'alternate_greetings');
+                area.value = value || '';
+                area.addEventListener('input', () => { arr[i] = area.value; });
+                slide.appendChild(head);
+                slide.appendChild(area);
+                track.appendChild(slide);
+            });
+            const addSlide = document.createElement('div');
+            addSlide.className = 'tb-inline-slide tb-inline-add-slide';
+            const addBtn = document.createElement('div');
+            addBtn.className = 'menu_button tb-inline-add';
+            addBtn.textContent = '+ 添加开场白';
+            addBtn.addEventListener('click', () => {
+                arr.push('');
+                renderAlts();
+            });
+            addSlide.appendChild(addBtn);
+            track.appendChild(addSlide);
+            requestAnimationFrame(() => root._tbSync && root._tbSync());
+        };
+
+        const alts = [...track.querySelectorAll('.tb-inline-alt')];
+        const stale = alts.length !== arr.length || alts.some((el, i) => el.value !== (arr[i] || ''));
+        if (root.dataset.chid !== String(chid) || stale) {
+            root.dataset.chid = String(chid);
+            root.dataset.count = String(arr.length);
+            renderAlts();
+        }
+
+        btn.style.display = 'none';
+        requestAnimationFrame(() => root._tbSync && root._tbSync());
+    };
+
+    ensure();
+    const timer = setInterval(ensure, 800);
+    onCleanup(() => clearInterval(timer));
+}
 
 /* ---------- 其他开场白：横向滑动卡片 ---------- */
 function upgradeGreetingPopup(list) {
