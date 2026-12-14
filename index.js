@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.7.2
+// TopBar Sync for SillyTavern 1.19 — v3.7.3
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.7.2';
+const VERSION = '3.7.3';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -3032,6 +3032,26 @@ function greetingChid() {
     return undefined;
 }
 
+/* 临时诊断标签：确认新代码是否真的在跑 */
+function tbGreetBadge(text, ok) {
+    try {
+        if (tbGreetBadge._last === text && Date.now() - (tbGreetBadge._at || 0) < 6000) return;
+        tbGreetBadge._last = text;
+        tbGreetBadge._at = Date.now();
+        let el = document.getElementById('tb-greet-badge');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'tb-greet-badge';
+            el.style.cssText = 'position:fixed;left:12px;bottom:96px;z-index:99999;padding:5px 10px;border-radius:12px;font-size:11px;color:#fff;pointer-events:none;opacity:.92;box-shadow:0 2px 8px rgba(0,0,0,.2);';
+            document.body.appendChild(el);
+        }
+        el.style.background = ok ? 'rgba(201,122,152,.92)' : 'rgba(190,60,70,.95)';
+        el.textContent = text;
+        clearTimeout(tbGreetBadge._t);
+        tbGreetBadge._t = setTimeout(() => { try { el.remove(); } catch { /* ignore */ } }, 5000);
+    } catch { /* ignore */ }
+}
+
 function bootInlineGreetings() {
     const ensure = () => {
         try {
@@ -3222,10 +3242,15 @@ function bootInlineGreetings() {
                 paintWindow();
             }
 
+            if (root.dataset.badgeShown !== '1') {
+                root.dataset.badgeShown = '1';
+                tbGreetBadge('开场白滑动已启用 · v' + VERSION, true);
+            }
             btn.style.display = 'none';
             requestAnimationFrame(() => root._tbSync && root._tbSync());
         } catch (err) {
             console.warn('[TopBar Sync] inline greetings failed', err);
+            tbGreetBadge('开场白增强失败：' + (err && err.message ? err.message : err), false);
         }
     };
 
