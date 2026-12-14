@@ -1,4 +1,4 @@
-// TopBar Sync for SillyTavern 1.19 — v3.7.1
+// TopBar Sync for SillyTavern 1.19 — v3.7.2
 // 1) 顶栏：头像 / 名字跟随当前角色；两步交互（点顶栏唤出图标行）。
 // 2) 底栏：浮动白色胶囊输入栏。
 // 3) 其余界面使用用户提供的自定义主题 CSS。
@@ -8,7 +8,7 @@ import { getContext } from '../../../st-context.js';
 /* ================================================================
    0. 脚本级常量：想调的东西都在这里
    ================================================================ */
-const VERSION = '3.7.1';
+const VERSION = '3.7.2';
 const SETTINGS_VERSION = 2;
 
 const CONFIG = {
@@ -2776,11 +2776,11 @@ function bindTopBarUi() {
 }
 
 function bootTopBarUi(retries = 0) {
-    ensureIconStyle();
-    ensureCharmEl();
-    bootGreetingCarousel();
-    bootInlineGreetings();
-    bootWelcomePanelFix();
+    try { ensureIconStyle(); } catch (e) { console.warn('[TB] icon style', e); }
+    try { ensureCharmEl(); } catch (e) { console.warn('[TB] charm', e); }
+    try { bootGreetingCarousel(); } catch (e) { console.warn('[TB] greet popup', e); }
+    try { bootInlineGreetings(); } catch (e) { console.warn('[TB] inline', e); }
+    try { bootWelcomePanelFix(); } catch (e) { console.warn('[TB] welcome', e); }
     if (bindTopBarUi()) return;
     if (retries > 40) return;
     setTimeout(() => bootTopBarUi(retries + 1), 500);
@@ -3018,157 +3018,6 @@ async function uploadBgBlob(blob, name) {
 
 
 /* ---------- 角色编辑页：开场白内联左右滑动 ---------- */
-function bootInlineGreetings() {
-    const ensure = () => {
-        const pop = document.getElementById('character_popup');
-        if (!pop) return;
-        const popVisible = getComputedStyle(pop).display !== 'none' && pop.getBoundingClientRect().width > 0;
-        if (!popVisible) return;
-        const wrapper = document.getElementById('firstMessageWrapper');
-        const ta = document.getElementById('firstmessage_textarea');
-        const btn = document.querySelector('.open_alternate_greetings');
-        if (!wrapper || !ta || !btn) return;
-        const chid = greetingChid();
-        if (chid === undefined || chid === null || chid === '') return;
-        const ctx = getContext();
-        const data = ctx.characters && ctx.characters[chid] && ctx.characters[chid].data;
-        if (!data) return;
-        if (!Array.isArray(data.alternate_greetings)) data.alternate_greetings = [];
-        const arr = data.alternate_greetings;
-
-        let root = document.getElementById('tb-inline-greet');
-        if (!root) {
-            root = document.createElement('div');
-            root.id = 'tb-inline-greet';
-            root.innerHTML =
-                '<div class="tb-inline-track"></div>' +
-                '<div class="tb-inline-bar"><div class="tb-inline-thumb"></div></div>';
-            const title = document.getElementById('first_message_div');
-            if (title && title.parentElement === wrapper) {
-                wrapper.insertBefore(root, title.nextSibling);
-            } else {
-                wrapper.appendChild(root);
-            }
-
-            const track = root.querySelector('.tb-inline-track');
-            const bar = root.querySelector('.tb-inline-bar');
-            const thumb = root.querySelector('.tb-inline-thumb');
-
-            const sync = () => {
-                const max = track.scrollWidth - track.clientWidth;
-                const barW = bar.clientWidth;
-                const thW = max > 0 ? Math.max(36, Math.round(barW * (track.clientWidth / track.scrollWidth))) : barW;
-                thumb.style.width = thW + 'px';
-                const ratio = max > 0 ? track.scrollLeft / max : 0;
-                thumb.style.transform = 'translateX(' + Math.round(ratio * Math.max(0, barW - thW)) + 'px)';
-            };
-            root._tbSync = sync;
-
-            track.addEventListener('scroll', sync);
-
-            thumb.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                thumb.setPointerCapture(e.pointerId);
-                const startX = e.clientX;
-                const startScroll = track.scrollLeft;
-                const max = track.scrollWidth - track.clientWidth;
-                const barW = bar.clientWidth;
-                const thW = thumb.offsetWidth;
-                const move = (ev) => {
-                    if (max <= 0 || barW - thW <= 0) return;
-                    track.scrollLeft = startScroll + (max / (barW - thW)) * (ev.clientX - startX);
-                };
-                const up = () => {
-                    thumb.removeEventListener('pointermove', move);
-                    thumb.removeEventListener('pointerup', up);
-                    thumb.removeEventListener('pointercancel', up);
-                };
-                thumb.addEventListener('pointermove', move);
-                thumb.addEventListener('pointerup', up);
-                thumb.addEventListener('pointercancel', up);
-            });
-
-            bar.addEventListener('pointerdown', (e) => {
-                if (e.target === thumb) return;
-                const rect = bar.getBoundingClientRect();
-                const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-                track.scrollLeft = (track.scrollWidth - track.clientWidth) * ratio;
-            });
-
-            const onResize = () => sync();
-            window.addEventListener('resize', onResize);
-            onCleanup(() => window.removeEventListener('resize', onResize));
-        }
-
-        const track = root.querySelector('.tb-inline-track');
-        let first = track.querySelector('.tb-inline-slide[data-kind="first"]');
-        if (!first) {
-            first = document.createElement('div');
-            first.className = 'tb-inline-slide';
-            first.dataset.kind = 'first';
-            track.insertBefore(first, track.firstChild);
-        }
-        if (ta.parentElement !== first) first.appendChild(ta);
-
-        const renderAlts = () => {
-            track.querySelectorAll('.tb-inline-slide[data-alt], .tb-inline-add-slide').forEach((el) => el.remove());
-            arr.forEach((value, i) => {
-                const slide = document.createElement('div');
-                slide.className = 'tb-inline-slide';
-                slide.dataset.alt = String(i);
-                const head = document.createElement('div');
-                head.className = 'tb-inline-head';
-                const label = document.createElement('span');
-                label.textContent = '开场白 #' + (i + 1);
-                const del = document.createElement('span');
-                del.className = 'tb-inline-del';
-                del.textContent = '删除';
-                del.addEventListener('click', () => {
-                    arr.splice(i, 1);
-                    renderAlts();
-                });
-                head.appendChild(label);
-                head.appendChild(del);
-                const area = document.createElement('textarea');
-                area.className = 'text_pole textarea_compact alternate_greeting_text tb-inline-alt';
-                area.setAttribute('name', 'alternate_greetings');
-                area.value = value || '';
-                area.addEventListener('input', () => { arr[i] = area.value; });
-                slide.appendChild(head);
-                slide.appendChild(area);
-                track.appendChild(slide);
-            });
-            const addSlide = document.createElement('div');
-            addSlide.className = 'tb-inline-slide tb-inline-add-slide';
-            const addBtn = document.createElement('div');
-            addBtn.className = 'menu_button tb-inline-add';
-            addBtn.textContent = '+ 添加开场白';
-            addBtn.addEventListener('click', () => {
-                arr.push('');
-                renderAlts();
-            });
-            addSlide.appendChild(addBtn);
-            track.appendChild(addSlide);
-            requestAnimationFrame(() => root._tbSync && root._tbSync());
-        };
-
-        const alts = [...track.querySelectorAll('.tb-inline-alt')];
-        const stale = alts.length !== arr.length || alts.some((el, i) => el.value !== (arr[i] || ''));
-        if (root.dataset.chid !== String(chid) || stale) {
-            root.dataset.chid = String(chid);
-            root.dataset.count = String(arr.length);
-            renderAlts();
-        }
-
-        btn.style.display = 'none';
-        requestAnimationFrame(() => root._tbSync && root._tbSync());
-    };
-
-    ensure();
-    const timer = setInterval(ensure, 800);
-    onCleanup(() => clearInterval(timer));
-}
-
 /* 读取角色编辑当前 chid：ST 用 jQuery.data 存，不一定在 data-* 属性上 */
 function greetingChid() {
     const btn = document.querySelector('.open_alternate_greetings');
@@ -3183,9 +3032,212 @@ function greetingChid() {
     return undefined;
 }
 
+function bootInlineGreetings() {
+    const ensure = () => {
+        try {
+            const pop = document.getElementById('character_popup');
+            if (!pop) return;
+            const popVisible = getComputedStyle(pop).display !== 'none' && pop.getBoundingClientRect().width > 0;
+            if (!popVisible) return;
+            const wrapper = document.getElementById('firstMessageWrapper');
+            const ta = document.getElementById('firstmessage_textarea');
+            const btn = document.querySelector('.open_alternate_greetings');
+            if (!wrapper || !ta || !btn) return;
+
+            let chid = greetingChid();
+            const nameEl = document.getElementById('character_popup-button-h3');
+            const popName = nameEl ? nameEl.textContent.trim() : '';
+            const ctx = getContext();
+            if ((chid === undefined || chid === null || chid === '') && popName && popName !== 'Create character') {
+                const list = ctx.characters || [];
+                const idx = list.findIndex((c) => c && c.name === popName);
+                if (idx >= 0) chid = idx;
+            }
+            if (chid === undefined || chid === null || chid === '') return;
+
+            const data = ctx.characters && ctx.characters[chid] && ctx.characters[chid].data;
+            if (!data) return;
+            if (!Array.isArray(data.alternate_greetings)) data.alternate_greetings = [];
+            const arr = data.alternate_greetings;
+
+            let root = document.getElementById('tb-inline-greet');
+            if (!root) {
+                root = document.createElement('div');
+                root.id = 'tb-inline-greet';
+                root.innerHTML =
+                    '<div class="tb-inline-track"></div>' +
+                    '<div class="tb-inline-bar"><div class="tb-inline-thumb"></div></div>';
+                const title = document.getElementById('first_message_div');
+                if (title && title.parentElement === wrapper) wrapper.insertBefore(root, title.nextSibling);
+                else wrapper.appendChild(root);
+
+                const track = root.querySelector('.tb-inline-track');
+                const bar = root.querySelector('.tb-inline-bar');
+                const thumb = root.querySelector('.tb-inline-thumb');
+
+                const sync = () => {
+                    const max = track.scrollWidth - track.clientWidth;
+                    const barW = bar.clientWidth;
+                    const thW = max > 0 ? Math.max(36, Math.round(barW * (track.clientWidth / track.scrollWidth))) : barW;
+                    thumb.style.width = thW + 'px';
+                    const ratio = max > 0 ? track.scrollLeft / max : 0;
+                    thumb.style.transform = 'translateX(' + Math.round(ratio * Math.max(0, barW - thW)) + 'px)';
+                };
+                root._tbSync = sync;
+                track.addEventListener('scroll', () => {
+                    sync();
+                    if (root._tbPaintWindow) {
+                        if (root._tbRaf) cancelAnimationFrame(root._tbRaf);
+                        root._tbRaf = requestAnimationFrame(() => root._tbPaintWindow());
+                    }
+                });
+
+                thumb.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    thumb.setPointerCapture(e.pointerId);
+                    const startX = e.clientX;
+                    const startScroll = track.scrollLeft;
+                    const max = track.scrollWidth - track.clientWidth;
+                    const barW = bar.clientWidth;
+                    const thW = thumb.offsetWidth;
+                    const move = (ev) => {
+                        if (max <= 0 || barW - thW <= 0) return;
+                        track.scrollLeft = startScroll + (max / (barW - thW)) * (ev.clientX - startX);
+                    };
+                    const up = () => {
+                        thumb.removeEventListener('pointermove', move);
+                        thumb.removeEventListener('pointerup', up);
+                        thumb.removeEventListener('pointercancel', up);
+                    };
+                    thumb.addEventListener('pointermove', move);
+                    thumb.addEventListener('pointerup', up);
+                    thumb.addEventListener('pointercancel', up);
+                });
+
+                bar.addEventListener('pointerdown', (e) => {
+                    if (e.target === thumb) return;
+                    const rect = bar.getBoundingClientRect();
+                    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                    track.scrollLeft = (track.scrollWidth - track.clientWidth) * ratio;
+                });
+
+                const onResize = () => sync();
+                window.addEventListener('resize', onResize);
+                onCleanup(() => window.removeEventListener('resize', onResize));
+            }
+
+            const track = root.querySelector('.tb-inline-track');
+            let first = track.querySelector('.tb-inline-slide[data-kind="first"]');
+            if (!first) {
+                first = document.createElement('div');
+                first.className = 'tb-inline-slide';
+                first.dataset.kind = 'first';
+                track.insertBefore(first, track.firstChild);
+            }
+            if (ta.parentElement !== first) first.appendChild(ta);
+
+            const buildSlide = (i) => {
+                const slide = document.createElement('div');
+                slide.className = 'tb-inline-slide';
+                slide.dataset.alt = String(i);
+                const head = document.createElement('div');
+                head.className = 'tb-inline-head';
+                const label = document.createElement('span');
+                label.textContent = '开场白 #' + (i + 1);
+                const del = document.createElement('span');
+                del.className = 'tb-inline-del';
+                del.textContent = '删除';
+                del.addEventListener('click', () => {
+                    arr.splice(i, 1);
+                    root.dataset.count = String(arr.length);
+                    rebuild();
+                });
+                head.appendChild(label);
+                head.appendChild(del);
+                slide.appendChild(head);
+                const area = document.createElement('textarea');
+                area.className = 'text_pole textarea_compact alternate_greeting_text tb-inline-alt';
+                area.setAttribute('name', 'alternate_greetings');
+                area.value = arr[i] || '';
+                area.addEventListener('input', () => { arr[i] = area.value; });
+                slide.appendChild(area);
+                return slide;
+            };
+
+            const placeholder = (i) => {
+                const slide = document.createElement('div');
+                slide.className = 'tb-inline-slide';
+                slide.dataset.alt = String(i);
+                slide.dataset.ph = '1';
+                const head = document.createElement('div');
+                head.className = 'tb-inline-head';
+                const label = document.createElement('span');
+                label.textContent = '开场白 #' + (i + 1);
+                head.appendChild(label);
+                slide.appendChild(head);
+                return slide;
+            };
+
+            const paintWindow = () => {
+                const w = track.clientWidth || 1;
+                const active = Math.round(track.scrollLeft / w);
+                const lo = Math.max(0, active - 1);
+                const hi = Math.min(arr.length - 1, active + 1);
+                track.querySelectorAll('.tb-inline-slide[data-alt]').forEach((slide) => {
+                    const i = Number(slide.dataset.alt);
+                    const shouldPaint = i >= lo && i <= hi;
+                    if (shouldPaint && slide.dataset.ph === '1') {
+                        const nu = buildSlide(i);
+                        slide.replaceWith(nu);
+                    }
+                });
+            };
+            root._tbPaintWindow = paintWindow;
+
+            const rebuild = () => {
+                track.querySelectorAll('.tb-inline-slide[data-alt], .tb-inline-add-slide').forEach((el) => el.remove());
+                for (let i = 0; i < arr.length; i++) {
+                    track.appendChild(i < 2 ? buildSlide(i) : placeholder(i));
+                }
+                const addSlide = document.createElement('div');
+                addSlide.className = 'tb-inline-slide tb-inline-add-slide';
+                const addBtn = document.createElement('div');
+                addBtn.className = 'menu_button tb-inline-add';
+                addBtn.textContent = '+ 添加开场白';
+                addBtn.addEventListener('click', () => {
+                    arr.push('');
+                    root.dataset.count = String(arr.length);
+                    rebuild();
+                });
+                addSlide.appendChild(addBtn);
+                track.appendChild(addSlide);
+                requestAnimationFrame(() => root._tbSync && root._tbSync());
+            };
+
+            if (root.dataset.chid !== String(chid) || root.dataset.count !== String(arr.length)) {
+                root.dataset.chid = String(chid);
+                root.dataset.count = String(arr.length);
+                rebuild();
+            } else {
+                paintWindow();
+            }
+
+            btn.style.display = 'none';
+            requestAnimationFrame(() => root._tbSync && root._tbSync());
+        } catch (err) {
+            console.warn('[TopBar Sync] inline greetings failed', err);
+        }
+    };
+
+    ensure();
+    const timer = setInterval(ensure, 800);
+    onCleanup(() => clearInterval(timer));
+}
+
 /* ---------- 其他开场白：横向滑动卡片 ---------- */
 function upgradeGreetingPopup(list) {
     if (!list || list.dataset.tbCarousel) return;
+    if (!list.parentElement || list.getBoundingClientRect().width === 0) return;
     list.dataset.tbCarousel = '1';
     list.classList.add('tb-greet-carousel');
 
